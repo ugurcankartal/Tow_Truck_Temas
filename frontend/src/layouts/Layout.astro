@@ -20,6 +20,11 @@ const siteBase = (seo.site_url || seo.canonical_url || '').replace(/\/$/, '');
 const activeLanguages = languages.filter((l) => l.is_active);
 const defaultLang = activeLanguages.find((l) => l.is_default) ?? activeLanguages[0];
 const alternateLanguages = activeLanguages.filter((l) => l.code !== locale);
+/** Her dil sürümü kendi URL’sine canonical — GSC “alternatif sayfa” uyarısını azaltır. */
+const pageCanonical =
+  locale === defaultLocale && seo.canonical_url
+    ? seo.canonical_url
+    : `${siteBase}${localePath(locale, defaultLocale)}`;
 ---
 
 <!doctype html>
@@ -31,7 +36,7 @@ const alternateLanguages = activeLanguages.filter((l) => l.code !== locale);
     <meta name="description" content={seo.description} />
     {seo.keywords && <meta name="keywords" content={seo.keywords} />}
     <meta name="robots" content={seo.robots} />
-    <link rel="canonical" href={seo.canonical_url} />
+    <link rel="canonical" href={pageCanonical} />
     {
       activeLanguages.map((lang) => (
         <link
@@ -52,7 +57,7 @@ const alternateLanguages = activeLanguages.filter((l) => l.code !== locale);
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content={seo.canonical_url} />
+    <meta property="og:url" content={pageCanonical} />
     <meta property="og:title" content={seo.title} />
     <meta property="og:description" content={seo.description} />
     <meta property="og:locale" content={ogLocaleFor(locale)} />
