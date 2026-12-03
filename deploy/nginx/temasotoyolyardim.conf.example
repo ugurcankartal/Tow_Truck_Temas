@@ -1,33 +1,11 @@
 # Nginx — temasotoyolyardim.com
-# Statik Astro (frontend/dist) + Gunicorn WSGI (Django REST API / admin / media)
-#
-# Proje dizini: /home/ubuntu/Tow_Truck_Temas/
-#   git clone https://github.com/ugurcankartal/Tow_Truck_Temas.git /home/ubuntu/Tow_Truck_Temas
-#
-# www-data erişimi için (ilk kurulumda bir kez):
-#   sudo chmod 755 /home/ubuntu
-#
-#   backend/.env  → PROD_SITE_URL, PROD_ALLOWED_HOSTS, PROD_CORS_*, DB_*
-#   frontend      → npm run build:prod  →  dist/
-#   backend       → python manage.py collectstatic --noinput
-#   Gunicorn      → deploy/systemd/temasotoyolyardim-gunicorn.service.example
-#
-# Medya (logo, favicon, görseller):
-#   mkdir -p /home/ubuntu/Tow_Truck_Temas/backend/media
-#   chown -R www-data:www-data /home/ubuntu/Tow_Truck_Temas/backend/media
-#   chmod -R u+rwX,g+rX,o+rX /home/ubuntu/Tow_Truck_Temas/backend/media
-#   nginx location /media/ → alias (aşağıda); prod'da Django /media/ sunmaz (DEBUG=False)
-#
-# Kurulum:
-#   sudo cp deploy/nginx/temasotoyolyardim.conf.example /etc/nginx/sites-available/temasotoyolyardim
-#   sudo ln -sf /etc/nginx/sites-available/temasotoyolyardim /etc/nginx/sites-enabled/
-#   sudo nginx -t && sudo systemctl reload nginx
+# Kurulum adımları: deploy/nginx/NGINX-UBUNTU.md
 
 upstream django_backend {
     server unix:/run/temasotoyolyardim/gunicorn.sock fail_timeout=0;
 }
 
-# Astro webhook build — aynı sunucuda API (Cloudflare dışı, build fallback önlenir)
+# Astro webhook build — yerel API (127.0.0.1:8765)
 server {
     listen 127.0.0.1:8765;
     server_name localhost;
@@ -42,27 +20,28 @@ server {
     }
 }
 
+# --- HTTPS: www → apex (SEO) ---
 server {
     listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name www.temasotoyolyardim.com;
 
-    # ssl_certificate     /etc/letsencrypt/live/temasotoyolyardim.com/fullchain.pem;
-    # ssl_certificate_key /etc/letsencrypt/live/temasotoyolyardim.com/privkey.pem;
+    include /etc/nginx/snippets/temasotoyolyardim-ssl.conf;
 
     return 301 https://temasotoyolyardim.com$request_uri;
 }
 
+# --- HTTPS: ana site ---
 server {
     listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name temasotoyolyardim.com;
 
-    # ssl_certificate     /etc/letsencrypt/live/temasotoyolyardim.com/fullchain.pem;
-    # ssl_certificate_key /etc/letsencrypt/live/temasotoyolyardim.com/privkey.pem;
+    include /etc/nginx/snippets/temasotoyolyardim-ssl.conf;
 
     root /home/ubuntu/Tow_Truck_Temas/frontend/dist;
     index index.html;
 
-    # Admin medya / API yüklemeleri (Django PROD_MAX_UPLOAD_MB ile uyumlu)
     client_max_body_size 250M;
     client_body_timeout 300s;
 
@@ -75,11 +54,9 @@ server {
     location /api/ {
         proxy_pass http://django_backend;
         proxy_redirect off;
-
         proxy_connect_timeout 60s;
         proxy_send_timeout 300s;
         proxy_read_timeout 300s;
-
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -89,11 +66,9 @@ server {
     location /admin/ {
         proxy_pass http://django_backend;
         proxy_redirect off;
-
         proxy_connect_timeout 60s;
         proxy_send_timeout 300s;
         proxy_read_timeout 300s;
-
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -104,7 +79,6 @@ server {
         alias /home/ubuntu/Tow_Truck_Temas/backend/media/;
         expires 7d;
         add_header Cache-Control "public";
-        # www-data (gunicorn) yükler, nginx okur — proxy_pass Django'ya DEĞİL (prod DEBUG=False)
     }
 
     location = /robots.txt {
@@ -118,14 +92,12 @@ server {
     location @django {
         proxy_pass http://django_backend;
         proxy_redirect off;
-
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # Cloudflare e-posta koruması — kök sunucuda yok; tarayıcıyı robots.txt ile de engelliyoruz.
     location ^~ /cdn-cgi/ {
         return 404;
     }
@@ -135,8 +107,10 @@ server {
     }
 }
 
+# --- HTTP → HTTPS (apex) ---
 server {
     listen 80;
+    listen [::]:80;
     server_name temasotoyolyardim.com www.temasotoyolyardim.com;
     return 301 https://temasotoyolyardim.com$request_uri;
 }
