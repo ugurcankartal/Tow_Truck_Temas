@@ -148,6 +148,8 @@ def render_robots_txt(base_url: str, *, indexable: bool) -> str:
             'Allow: /',
             'Disallow: /admin/',
             'Disallow: /api/',
+            # Cloudflare e-posta gizleme — gerçek sayfa değil; tarayıcı 404 verebilir.
+            'Disallow: /cdn-cgi/',
         ])
     else:
         lines.append('Disallow: /')
