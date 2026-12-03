@@ -102,6 +102,19 @@ server {
         return 404;
     }
 
+    # /en/ — dist'te en/index.html yoksa ana sayfaya 301 (çift içerik / GSC önlenir)
+    location = /en {
+        return 301 https://temasotoyolyardim.com/en/;
+    }
+
+    location ^~ /en/ {
+        try_files $uri $uri/ /en/index.html @locale_home_redirect;
+    }
+
+    location @locale_home_redirect {
+        return 301 https://temasotoyolyardim.com/;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }

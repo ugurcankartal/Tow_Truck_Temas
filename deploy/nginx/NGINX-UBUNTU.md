@@ -51,6 +51,10 @@ curl -sI https://www.temasotoyolyardim.com/ | head -5
 
 curl -sI https://temasotoyolyardim.com/ | head -3
 # Beklenen: 200
+
+curl -sI https://temasotoyolyardim.com/en/ | head -5
+# EN build yoksa: 301 → https://temasotoyolyardim.com/
+# EN build varsa (dist/en/index.html): 200
 ```
 
 ## Cloudflare
